@@ -32,6 +32,45 @@ if (preg_match("/define\\('PLUGIN_MAILBLAST_VERSION',\\s*'([^']+)'\\)/", $setup,
 }
 
 if ($version !== null) {
+    if (!str_contains($setup, "'csp_compliant' => true")) {
+        $errors[] = 'The plugin must declare strict boolean CSP compatibility.';
+    }
+
+    $templateFiles = glob($root . '/templates/*.html.twig') ?: [];
+    foreach ($templateFiles as $templateFile) {
+        $template = file_get_contents($templateFile);
+        if ($template === false) {
+            $errors[] = 'Could not read template: ' . basename($templateFile);
+            continue;
+        }
+        $templateName = basename($templateFile);
+
+        if (preg_match('/\\s+on[a-z]+\\s*=/i', $template) === 1) {
+            $errors[] = "Inline event handler attribute found in {$templateName}.";
+        }
+        if (preg_match('/href\\s*=\\s*["\\']\\s*javascript:/i', $template) === 1) {
+            $errors[] = "JavaScript URL found in {$templateName}.";
+        }
+
+        if (preg_match_all('/<script\\b([^>]*)>/i', $template, $scriptMatches) > 0) {
+            foreach ($scriptMatches[1] as $attributes) {
+                if (preg_match('/(?:^|\\s)nonce\\s*=/i', $attributes) !== 1) {
+                    $errors[] = "Script tag without a GLPI CSP nonce found in {$templateName}.";
+                    break;
+                }
+            }
+        }
+    }
+
+    $sendTemplate = $read('templates/send.html.twig');
+    foreach ([
+        'plugins/mailblast/public/js/mailblast_editor.js',
+        'plugins/mailblast/public/js/mailblast_send.js',
+    ] as $runtimeAsset) {
+        if (!str_contains($sendTemplate, $runtimeAsset)) {
+            $errors[] = "The send template is missing the expected runtime asset path: {$runtimeAsset}.";
+        }
+    }
     if (!str_contains($setup, "define('PLUGIN_MAILBLAST_MIN_GLPI', '11.0.0')")) {
         $errors[] = 'The declared minimum GLPI version changed unexpectedly.';
     }
