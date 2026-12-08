@@ -5,7 +5,7 @@
  * @author  Edwin Elias Alvarez
  * @license GPL-3.0-or-later
  */
-define('PLUGIN_MAILBLAST_VERSION',  '1.8.4');
+define('PLUGIN_MAILBLAST_VERSION',  '1.8.5');
 define('PLUGIN_MAILBLAST_MIN_GLPI', '11.0.0');
 define('PLUGIN_MAILBLAST_MAX_GLPI', '12.99.99');
 
@@ -19,6 +19,7 @@ function plugin_version_mailblast(): array
     return [
         'name'         => 'Mail Blast',
         'version'      => PLUGIN_MAILBLAST_VERSION,
+        'csp_compliant' => true,
         'author'       => 'Edwin Elias Alvarez',
         'license'      => 'GPL v3+',
         'homepage'     => 'https://github.com/monta990/mailblast',
