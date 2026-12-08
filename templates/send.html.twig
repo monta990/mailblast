@@ -434,8 +434,9 @@
 }
 </style>
 
-<script src="{{ editor_config_url }}" defer></script>
-<script src="{{ js_path('plugins/mailblast/js/mailblast_editor.js', {'version': plugin_version}) }}" defer></script>
-<script src="{{ js_path('plugins/mailblast/js/mailblast_send.js', {'version': plugin_version}) }}" defer></script>
+<!-- Every script is authorized with the CSP nonce for this GLPI response. -->
+<script nonce="{{ csp_nonce() }}" src="{{ editor_config_url }}" defer></script>
+<script nonce="{{ csp_nonce() }}" src="{{ js_path('plugins/mailblast/public/js/mailblast_editor.js', {'version': plugin_version}) }}" defer></script>
+<script nonce="{{ csp_nonce() }}" src="{{ js_path('plugins/mailblast/public/js/mailblast_send.js', {'version': plugin_version}) }}" defer></script>
 
 {% endblock content %}

@@ -1,5 +1,18 @@
 # Changelog — Mail Blast
 
+## [1.8.5] — 2026-12-08
+
+### Security
+
+- Declares strict GLPI CSP compatibility after reviewing the plugin templates and JavaScript entry points.
+- Adds GLPI's per-response CSP nonce to the external TinyMCE configuration and Mail Blast JavaScript script elements.
+- Corrects JavaScript asset URLs to the plugin's packaged `public/js/` directory; the previous `js/` URLs did not match the release layout.
+
+### Validation
+
+- Extends release validation to require the strict CSP declaration, nonce attributes on all template script tags, and absence of inline event handlers and `javascript:` links.
+
+
 All notable changes to this project are documented in this file.
 Format based on Keep a Changelog.
 Versioning follows Semantic Versioning.
