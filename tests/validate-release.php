@@ -48,7 +48,7 @@ if ($version !== null) {
         if (preg_match('/\\s+on[a-z]+\\s*=/i', $template) === 1) {
             $errors[] = "Inline event handler attribute found in {$templateName}.";
         }
-        if (preg_match('/href\\s*=\\s*["\\']\\s*javascript:/i', $template) === 1) {
+        if (preg_match("~href\\\\s*=\\\\s*[\"']\\\\s*javascript:~i", $template) === 1) {
             $errors[] = "JavaScript URL found in {$templateName}.";
         }
 
