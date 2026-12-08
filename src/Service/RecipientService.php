@@ -51,7 +51,7 @@ final class RecipientService
             } elseif ($type === 'profiles') {
                 $query['LEFT JOIN']['glpi_profiles_users AS pu'] = ['ON' => ['pu' => 'users_id', 'u' => 'id']];
                 $query['WHERE']['pu.profiles_id'] = $ids;
-            } elseif ($type === 'entities') {
+            } else {
                 $query['LEFT JOIN']['glpi_profiles_users AS pu'] = ['ON' => ['pu' => 'users_id', 'u' => 'id']];
                 $query['WHERE'][] = self::buildEntityWhere($ids);
             }
@@ -160,7 +160,7 @@ final class RecipientService
                 return ['email' => '', 'name' => ''];
             }
     
-            $name = trim((string) ($row['firstname'] . ' ' . $row['realname'])) ?: (string) ($row['login'] ?? '');
+            $name = trim($row['firstname'] . ' ' . $row['realname']) ?: (string) ($row['login'] ?? '');
             return ['email' => $email, 'name' => $name];
         }
 

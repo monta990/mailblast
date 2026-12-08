@@ -4,7 +4,11 @@
     resolveFromConfigFile="true"
     findUnusedCode="false"
     findUnusedBaselineEntry="false"
+    allConstantsGlobal="true"
 >
+    <stubs>
+        <file name="psalm-glpi-stubs.php"/>
+    </stubs>
     <projectFiles>
         <directory name="../src"/>
         <file name="../setup.php"/>

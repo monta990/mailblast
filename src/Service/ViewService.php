@@ -6,7 +6,13 @@ use UserEmail;
 
 final class ViewService
 {
-    public function getSendViewData(string $actionUrl, string $configUrl, string $reportUrl, string $editorConfigUrl): array
+    public function getSendViewData(
+        string $actionUrl,
+        string $configUrl,
+        string $reportUrl,
+        string $editorConfigUrl,
+        string $mbBodyId
+    ): array
     {
         $attachmentService = new AttachmentService();
         $recipientService = new RecipientService();
@@ -20,8 +26,6 @@ final class ViewService
         $savedForm = $configurationService->loadFormConfig();
         $cfgBatchDelay = $configurationService->getBatchDelayMs();
         $cfgMaxAttMb = $configurationService->getMaxAttachmentMb();
-        $mbBodyId = 'mb_body_' . bin2hex(random_bytes(6));
-
         $editorHtml = '<textarea class="form-control" name="body" id="'
             . htmlspecialchars($mbBodyId, ENT_QUOTES, 'UTF-8') . '" rows="15">'
             . htmlspecialchars($savedForm['body'], ENT_QUOTES, 'UTF-8') . '</textarea>';
@@ -62,8 +66,25 @@ final class ViewService
             $runtimeConfig,
             JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR
         );
-        $editorConfigUrl .= (str_contains($editorConfigUrl, '?') ? '&' : '?')
-            . 'body_id=' . rawurlencode($mbBodyId);
+        // Html::script() is GLPI's compatibility boundary for CSP nonces.
+        // Newer GLPI versions add the response nonce; older supported GLPI 11
+        // versions without the Twig csp_nonce() function still render normally.
+        $scriptTags = \\Html::script(
+            $editorConfigUrl,
+            ['version' => PLUGIN_MAILBLAST_VERSION],
+            false
+        );
+        $scriptTags .= \\Html::script(
+            'plugins/mailblast/js/mailblast_editor.js',
+            ['version' => PLUGIN_MAILBLAST_VERSION],
+            false
+        );
+        $scriptTags .= \\Html::script(
+            'plugins/mailblast/js/mailblast_send.js',
+            ['version' => PLUGIN_MAILBLAST_VERSION],
+            false
+        );
+
         $imageLimitMessage = __('Image not inserted: combined size would exceed the %s MB limit set in Configuration.', 'mailblast');
 
         return [
@@ -90,7 +111,7 @@ final class ViewService
             'cfg_batch_delay' => $cfgBatchDelay,
             'runtime_config_json' => $runtimeConfigJson,
             'image_limit_message' => $imageLimitMessage,
-            'editor_config_url' => $editorConfigUrl,
+            'script_tags' => $scriptTags,
             'plugin_version' => PLUGIN_MAILBLAST_VERSION,
         ];
     }

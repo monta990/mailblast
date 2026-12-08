@@ -211,11 +211,6 @@ final class QueueService
             // Campaign content is intentionally supplied by the browser on every
             // batch. Never persist HTML, attachment bytes or inline images in
             // glpi_configs: its TEXT value is for queue metadata only.
-            $html = (string) $html;
-            $plain = (string) $plain;
-            $attachmentsB64 = is_array($attachmentsB64) ? $attachmentsB64 : [];
-            $inlineImagesB64 = is_array($inlineImagesB64) ? $inlineImagesB64 : [];
-
             $expectedHash = (string) ($job['payload_hash'] ?? '');
             if ($expectedHash === '' || !hash_equals($expectedHash, self::payloadHash($html, $plain, $attachmentsB64, $inlineImagesB64))) {
                 \Toolbox::logInFile(

@@ -59,6 +59,8 @@ jobs:
 
       - name: Install GLPI development analysis tools
         working-directory: glpi
+        env:
+          COMPOSER_HTTP_STALL_TIMEOUT: 120
         run: |
           composer install \
             --no-interaction \
@@ -93,7 +95,7 @@ jobs:
             plugins/mailblast/hook.php \
             plugins/mailblast/src
 
-      - name: PHP-CS-Fixer full-source baseline (diagnostic)
+      - name: PHP-CS-Fixer full-source baseline (informational legacy style report)
         continue-on-error: true
         env:
           PLUGIN_SOURCE_ROOT: ${{ github.workspace }}
@@ -104,8 +106,7 @@ jobs:
             --diff
 
 
-      - name: TwigCS full-template baseline (diagnostic)
-        continue-on-error: true
+      - name: TwigCS GLPI template rules (required)
         working-directory: glpi
         run: |
           vendor/bin/twigcs \
@@ -114,8 +115,7 @@ jobs:
             --ruleset='Glpi\Tools\GlpiTwigRuleset' \
             plugins/mailblast/templates
 
-      - name: PHPStan with GLPI source context (diagnostic baseline)
-        continue-on-error: true
+      - name: PHPStan with GLPI source context (required)
         working-directory: glpi
         run: |
           vendor/bin/phpstan analyse \
@@ -124,8 +124,7 @@ jobs:
             --error-format=table \
             --memory-limit=1G
 
-      - name: Psalm security and taint analysis (diagnostic baseline)
-        continue-on-error: true
+      - name: Psalm security and taint analysis (required)
         run: |
           glpi/vendor/bin/psalm \
             --config="$GITHUB_WORKSPACE/.github/psalm-mailblast.xml" \
