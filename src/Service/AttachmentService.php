@@ -177,6 +177,10 @@ final class AttachmentService
         $totalBytes = 0;
         $errors = [];
 
+        // Attachments are an ordered payload; normalize arbitrary PHP array keys
+        // before using their positions in user-facing validation messages.
+        $attachments = array_values($attachments);
+
         foreach ($attachments as $index => $attachment) {
             if (!is_array($attachment)) {
                 $errors[] = sprintf(__('Attachment %d is invalid.', 'mailblast'), $index + 1);
@@ -281,6 +285,8 @@ final class AttachmentService
     public function validateInlineImages(array $images): array
     {
         $errors = [];
+        $images = array_values($images);
+
         foreach ($images as $index => $image) {
             if (!is_array($image)) {
                 $errors[] = sprintf(__('Inline image %d is invalid.', 'mailblast'), $index + 1);

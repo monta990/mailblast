@@ -23,6 +23,7 @@ $hook = $read('hook.php');
 $controller = $read('src/Controller/MailBlastController.php');
 $queue = $read('src/Service/QueueService.php');
 $action = $read('src/Service/ActionService.php');
+$viewService = $read('src/Service/ViewService.php');
 
 $version = null;
 if (preg_match("/define\\('PLUGIN_MAILBLAST_VERSION',\\s*'([^']+)'\\)/", $setup, $match) === 1) {
@@ -34,6 +35,20 @@ if (preg_match("/define\\('PLUGIN_MAILBLAST_VERSION',\\s*'([^']+)'\\)/", $setup,
 if ($version !== null) {
     if (!str_contains($setup, "'csp_compliant' => true")) {
         $errors[] = 'The plugin must declare strict boolean CSP compatibility.';
+    }
+
+    $javascriptUrlPattern = '~\bhref\s*=\s*(?:"|\')?\s*javascript\s*:~i';
+    $javascriptUrlCases = [
+        '<a href="javascript:alert(1)">x</a>' => true,
+        "<a href='JaVaScRiPt:alert(1)'>x</a>" => true,
+        '<a href=javascript:alert(1)>x</a>' => true,
+        '<a href="https://example.com/">x</a>' => false,
+    ];
+    foreach ($javascriptUrlCases as $markup => $expectedUnsafe) {
+        if ((preg_match($javascriptUrlPattern, $markup) === 1) !== $expectedUnsafe) {
+            $errors[] = 'JavaScript URL validation regression: unsafe links must be rejected and HTTPS links accepted.';
+            break;
+        }
     }
 
     $templateFiles = glob($root . '/templates/*.html.twig') ?: [];
@@ -48,8 +63,9 @@ if ($version !== null) {
         if (preg_match('/\\s+on[a-z]+\\s*=/i', $template) === 1) {
             $errors[] = "Inline event handler attribute found in {$templateName}.";
         }
-        if (preg_match("~href\\\\s*=\\\\s*[\"']\\\\s*javascript:~i", $template) === 1) {
+        if (preg_match($javascriptUrlPattern, $template) === 1) {
             $errors[] = "JavaScript URL found in {$templateName}.";
+        }
         }
 
         if (preg_match_all('/<script\\b([^>]*)>/i', $template, $scriptMatches) > 0) {
@@ -63,13 +79,25 @@ if ($version !== null) {
     }
 
     $sendTemplate = $read('templates/send.html.twig');
+    if (!str_contains($sendTemplate, '{{ script_tags|raw }}')) {
+        $errors[] = 'The send template must render script tags produced by GLPI Html::script().';
+    }
+    if (str_contains($sendTemplate, 'csp_nonce()')) {
+        $errors[] = 'The send template must not depend on Twig csp_nonce(), which is absent in older supported GLPI 11 releases.';
+    }
+    if (substr_count($viewService, '\\Html::script(') < 3) {
+        $errors[] = 'The send page must load the editor configuration and both plugin scripts through GLPI Html::script().';
+    }
     foreach ([
-        'plugins/mailblast/public/js/mailblast_editor.js',
-        'plugins/mailblast/public/js/mailblast_send.js',
+        'plugins/mailblast/js/mailblast_editor.js',
+        'plugins/mailblast/js/mailblast_send.js',
     ] as $runtimeAsset) {
-        if (!str_contains($sendTemplate, $runtimeAsset)) {
-            $errors[] = "The send template is missing the expected runtime asset path: {$runtimeAsset}.";
+        if (!str_contains($viewService, $runtimeAsset)) {
+            $errors[] = "The ViewService is missing the GLPI public asset URL: {$runtimeAsset}.";
         }
+    }
+    if (str_contains($viewService, 'plugins/mailblast/public/js/')) {
+        $errors[] = 'Browser-facing plugin asset URLs must not include the physical public/ directory.';
     }
     if (!str_contains($setup, "define('PLUGIN_MAILBLAST_MIN_GLPI', '11.0.0')")) {
         $errors[] = 'The declared minimum GLPI version changed unexpectedly.';

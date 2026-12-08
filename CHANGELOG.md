@@ -6,7 +6,8 @@
 
 - Declares strict GLPI CSP compatibility after reviewing the plugin templates and JavaScript entry points.
 - Adds GLPI's per-response CSP nonce to the external TinyMCE configuration and Mail Blast JavaScript script elements.
-- Corrects JavaScript asset URLs to the plugin's packaged `public/js/` directory; the previous `js/` URLs did not match the release layout.
+- Uses GLPI's `Html::script()` helper to attach the response nonce when supported, without depending on the Twig `csp_nonce()` function missing from older supported GLPI 11 releases.
+- Uses GLPI's logical `plugins/mailblast/js/` asset URLs, which resolve to the packaged `public/js/` files without a duplicated `public/` segment.
 
 ### Validation
 

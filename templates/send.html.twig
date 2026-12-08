@@ -43,7 +43,7 @@
               <span class="text-danger">*</span>
             </span>
             <span id="mb_subjectCounter" class="small text-muted fw-normal">
-              {{ saved_form.subject | length }}/250
+              {{ saved_form.subject|length }}/250
             </span>
           </label>
           <input id="mb_subject" type="text" name="subject" class="form-control"
@@ -58,7 +58,7 @@
             {{ __('Message body', 'mailblast') }}
             <span class="text-danger">*</span>
           </label>
-          {{ editor_html | raw }}
+          {{ editor_html|raw }}
         </div>
 
         <div class="mb-4">
@@ -76,7 +76,7 @@
             </div>
             <div id="mb_footerEdit" contenteditable="true" spellcheck="true" class="p-2"
                  style="min-height:80px;outline:none;font-family:inherit;font-size:inherit;line-height:1.5;white-space:pre-wrap;word-break:break-word"
-            >{{ footer_html | raw }}</div>
+            >{{ footer_html|raw }}</div>
             <textarea name="footer" id="mb_footer" class="d-none"></textarea>
           </div>
         </div>
@@ -99,7 +99,7 @@
              href="#mb_allowedTypes" role="button" aria-expanded="false">
             <i class="ti ti-list me-1"></i>
             {{ __('View allowed file types', 'mailblast') }}
-            <span style="background:#2fb344;color:#fff;padding:.15rem .45rem;border-radius:20px;font-size:.75rem;font-weight:700;margin-left:.25rem">{{ doc_types.types | length }}</span>
+            <span style="background:#2fb344;color:#fff;padding:.15rem .45rem;border-radius:20px;font-size:.75rem;font-weight:700;margin-left:.25rem">{{ doc_types.types|length }}</span>
           </a>
           <div class="collapse mt-2" id="mb_allowedTypes">
             <div class="border rounded p-2" style="max-height:180px;overflow-y:auto">
@@ -434,9 +434,6 @@
 }
 </style>
 
-<!-- Every script is authorized with the CSP nonce for this GLPI response. -->
-<script nonce="{{ csp_nonce() }}" src="{{ editor_config_url }}" defer></script>
-<script nonce="{{ csp_nonce() }}" src="{{ js_path('plugins/mailblast/public/js/mailblast_editor.js', {'version': plugin_version}) }}" defer></script>
-<script nonce="{{ csp_nonce() }}" src="{{ js_path('plugins/mailblast/public/js/mailblast_send.js', {'version': plugin_version}) }}" defer></script>
+{{ script_tags|raw }}
 
 {% endblock content %}

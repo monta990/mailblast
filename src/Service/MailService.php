@@ -143,7 +143,8 @@ final class MailService
                     foreach ($inlineImages as $img) {
                         $email->embed($img['bytes'], $img['cid'], $img['mime']);
                     }
-                    $allParts = $email->getAttachments();
+                    $allParts = array_values($email->getAttachments());
+                    $inlineImages = array_values($inlineImages);
                     $imgStart = count($allParts) - count($inlineImages);
                     $cidMap   = [];
                     foreach ($inlineImages as $i => $img) {
@@ -233,8 +234,8 @@ final class MailService
             }
     
             foreach ($recipients as $recipient) {
-                $toEmail = trim((string) $recipient['email']);
-                $toName  = (string) ($recipient['name'] ?? '');
+                $toEmail = trim($recipient['email']);
+                $toName  = $recipient['name'] ?? '';
     
                 if (!filter_var($toEmail, FILTER_VALIDATE_EMAIL)) {
                     $errors[] = $toEmail . ': ' . __('Invalid address', 'mailblast');
@@ -255,7 +256,7 @@ final class MailService
     
             }
     
-            try { $transport->stop(); } catch (\Throwable $e) {}
+            // The request-local transport is released when this method returns.
     
             return ['sent' => $sent, 'errors' => $errors, 'total' => count($recipients)];
         }

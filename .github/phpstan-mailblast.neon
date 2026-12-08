@@ -6,5 +6,5 @@ parameters:
         - plugins/mailblast/hook.php
     excludePaths:
         analyse:
-            - plugins/mailblast/src/Service/ViewService.php
+            - ../glpi/plugins/mailblast/src/Service/ViewService.php
     treatPhpDocTypesAsCertain: false

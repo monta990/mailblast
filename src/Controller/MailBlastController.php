@@ -30,21 +30,33 @@ final class MailBlastController extends AbstractController
     {
         Session::checkRight('config', UPDATE);
         $viewService = new ViewService();
+        $bodyId = 'mb_body_' . bin2hex(random_bytes(6));
+        $editorConfigUrl = $this->generatePluginUrl(
+            'mailblast_editor_config',
+            $request,
+            ['bodyId' => $bodyId]
+        );
+
         return $this->render('@mailblast/send.html.twig', $viewService->getSendViewData(
             $this->generatePluginUrl('mailblast_action', $request),
             $this->generatePluginUrl('mailblast_configuration', $request),
             $this->generatePluginUrl('mailblast_report', $request),
-            $this->generatePluginUrl('mailblast_editor_config', $request)
+            $editorConfigUrl,
+            $bodyId
         ));
     }
 
-    #[Route('/EditorConfig', name: 'mailblast_editor_config', methods: 'GET')]
+    #[Route(
+        '/EditorConfig/{bodyId}',
+        name: 'mailblast_editor_config',
+        methods: 'GET',
+        requirements: ['bodyId' => 'mb_body_[a-f0-9]{12}']
+    )]
     #[SecurityStrategy(Firewall::STRATEGY_AUTHENTICATED)]
-    public function editorConfig(Request $request): Response
+    public function editorConfig(string $bodyId): Response
     {
         Session::checkRight('config', UPDATE);
 
-        $bodyId = (string) $request->query->get('body_id', '');
         if (preg_match('/^mb_body_[a-f0-9]{12}$/D', $bodyId) !== 1) {
             return new Response('', Response::HTTP_BAD_REQUEST, [
                 'Content-Type' => 'application/javascript; charset=UTF-8',
@@ -279,7 +291,11 @@ final class MailBlastController extends AbstractController
      * current request already contains the fully-qualified route name, so use
      * its namespace instead of guessing or hard-coding the plugin location.
      */
-    private function generatePluginUrl(string $route, Request $request): string
+    private function generatePluginUrl(
+        string $route,
+        Request $request,
+        array $parameters = []
+    ): string
     {
         $currentRoute = (string) $request->attributes->get('_route', '');
         $prefix = '';
@@ -292,7 +308,7 @@ final class MailBlastController extends AbstractController
             $prefix = '@mailblast:';
         }
 
-        return $this->router->generate($prefix . $route);
+        return $this->router->generate($prefix . $route, $parameters);
     }
 
     private function respond(array $payload): Response

@@ -29,7 +29,7 @@ final class ReportService
             $safeEmail = preg_replace('/^([=+\-@])/', "'$1", (string) ($row['email'] ?? ''));
             $safeReason = preg_replace('/^([=+\-@])/', "'$1", (string) ($row['reason'] ?? ''));
             $ws->setCellValue('A' . $rowNumber, $stamp);
-            $safeSubject = preg_replace('/^([=+\-@])/', "'$1", (string) $subject);
+            $safeSubject = preg_replace('/^([=+\-@])/', "'$1", $subject);
             $ws->setCellValue('B' . $rowNumber, $safeSubject);
             $ws->setCellValue('C' . $rowNumber, $safeEmail);
             $status = match ((string) ($row['status'] ?? '')) {
