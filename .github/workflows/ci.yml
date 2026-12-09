@@ -27,8 +27,22 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php: ["8.2", "8.3", "8.4", "8.5", "8.6"]
-    name: CLI and package checks — PHP ${{ matrix.php }}
+        include:
+          - php: "8.2"
+            experimental: false
+          - php: "8.3"
+            experimental: false
+          - php: "8.4"
+            experimental: false
+          - php: "8.5"
+            experimental: false
+          - php: "8.6"
+            experimental: false
+          # setup-php resolves 8.7 to the next-release nightly build.
+          - php: "8.7"
+            experimental: true
+    continue-on-error: ${{ matrix.experimental }}
+    name: CLI and package checks — PHP ${{ matrix.php }}${{ matrix.experimental && ' (experimental)' || '' }}
 
     steps:
       - name: Checkout
