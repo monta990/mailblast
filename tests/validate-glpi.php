@@ -59,6 +59,32 @@ foreach ($requiredCoreSymbols as $relative => $symbols) {
     }
 }
 
+$htmlSourcePath = rtrim($glpiRoot, DIRECTORY_SEPARATOR) . '/src/Html.php';
+$htmlSource = is_file($htmlSourcePath) ? file_get_contents($htmlSourcePath) : false;
+if ($htmlSource === false) {
+    $errors[] = 'GLPI Html.php is missing or unreadable; CSP script handling cannot be verified.';
+} else {
+    // Html::script() must add GLPI's nonce itself. This is the supported
+    // compatibility path for generated external script tags (including Twig
+    // views that receive their markup from PHP).
+    $scriptMethodPattern = '~public\\s+static\\s+function\\s+script\\s*\\([^)]*\\)\\s*\\{(?<body>.*?)^[ \\t]{4}\\}~ms';
+    if (
+        preg_match($scriptMethodPattern, $htmlSource, $scriptMethod) !== 1
+        || !str_contains($scriptMethod['body'], 'self::getCspNonceAttribute()')
+    ) {
+        $errors[] = 'GLPI Html::script() must add its response CSP nonce through getCspNonceAttribute().';
+    }
+
+    $nonceMethodPattern = '~private\\s+static\\s+function\\s+getCspNonceAttribute\\s*\\(\\)\\s*:\\s*string\\s*\\{(?<body>.*?)^[ \\t]{4}\\}~ms';
+    if (
+        preg_match($nonceMethodPattern, $htmlSource, $nonceMethod) !== 1
+        || !str_contains($nonceMethod['body'], 'CspState::isEnabled()')
+        || !str_contains($nonceMethod['body'], 'NonceContext::getServiceInstance()->getNonce()')
+    ) {
+        $errors[] = 'GLPI Html CSP nonce helper must use the active response NonceContext when CSP is enabled.';
+    }
+}
+
 $autoloadFile = rtrim($glpiRoot, DIRECTORY_SEPARATOR) . '/vendor/autoload.php';
 if (!is_file($autoloadFile)) {
     $errors[] = 'GLPI Composer autoloader is missing.';
