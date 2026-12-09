@@ -66,7 +66,6 @@ if ($version !== null) {
         if (preg_match($javascriptUrlPattern, $template) === 1) {
             $errors[] = "JavaScript URL found in {$templateName}.";
         }
-        }
 
         if (preg_match_all('/<script\\b([^>]*)>/i', $template, $scriptMatches) > 0) {
             foreach ($scriptMatches[1] as $attributes) {
@@ -84,6 +83,9 @@ if ($version !== null) {
     }
     if (str_contains($sendTemplate, 'csp_nonce()')) {
         $errors[] = 'The send template must not depend on Twig csp_nonce(), which is absent in older supported GLPI 11 releases.';
+    }
+    if (!str_contains($controller, "'plugins/mailblast/EditorConfig/' . $bodyId")) {
+        $errors[] = 'The editor configuration script URL must be relative to the GLPI root.';
     }
     if (substr_count($viewService, '\\Html::script(') < 3) {
         $errors[] = 'The send page must load the editor configuration and both plugin scripts through GLPI Html::script().';
