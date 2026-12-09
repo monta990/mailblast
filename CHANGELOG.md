@@ -1,5 +1,11 @@
 # Changelog — Mail Blast
 
+All notable changes to this project are documented in this file.
+Format based on Keep a Changelog.
+Versioning follows Semantic Versioning.
+
+---
+
 ## [1.8.5] — 2026-12-08
 
 ### Security
@@ -13,12 +19,6 @@
 
 - Extends release validation to require the strict CSP declaration, nonce attributes on all template script tags, and absence of inline event handlers and `javascript:` links.
 
-
-All notable changes to this project are documented in this file.
-Format based on Keep a Changelog.
-Versioning follows Semantic Versioning.
-
----
 
 ## [1.8.4] — 2026-11-17
 
