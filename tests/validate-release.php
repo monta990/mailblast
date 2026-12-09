@@ -84,7 +84,10 @@ if ($version !== null) {
     if (str_contains($sendTemplate, 'csp_nonce()')) {
         $errors[] = 'The send template must not depend on Twig csp_nonce(), which is absent in older supported GLPI 11 releases.';
     }
-    if (!str_contains($controller, "'plugins/mailblast/EditorConfig/' . $bodyId")) {
+    if (preg_match(
+        '/^[ \t]*\$editorConfigUrl[ \t]*=[ \t]*\'plugins\/mailblast\/EditorConfig\/\'[ \t]*\.[ \t]*\$bodyId[ \t]*;[ \t]*$/m',
+        $controller
+    ) !== 1) {
         $errors[] = 'The editor configuration script URL must be relative to the GLPI root.';
     }
     if (substr_count($viewService, '\\Html::script(') < 3) {
