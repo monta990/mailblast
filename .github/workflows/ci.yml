@@ -27,19 +27,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - php: "8.2"
-            experimental: false
-          - php: "8.3"
-            experimental: false
-          - php: "8.4"
-            experimental: false
-          - php: "8.5"
-            experimental: false
-          - php: "8.6"
-            experimental: true
-    continue-on-error: ${{ matrix.experimental }}
-    name: CLI and package checks — PHP ${{ matrix.php }}${{ matrix.experimental && ' (experimental)' || '' }}
+        php: ["8.2", "8.3", "8.4", "8.5", "8.6"]
+    name: CLI and package checks — PHP ${{ matrix.php }}
 
     steps:
       - name: Checkout

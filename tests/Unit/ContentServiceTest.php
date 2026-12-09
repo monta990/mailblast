@@ -66,6 +66,19 @@ final class ContentServiceTest extends TestCase
         self::assertStringContainsString('<a>unsafe</a>', $footer);
     }
 
+    public function testFooterHandlesEmptyQuotedHrefValues(): void
+    {
+        $footer = $this->service->sanitizeFooter(
+            '<a href="">Empty double-quoted link</a>'
+            . "<a href=''>Empty single-quoted link</a>"
+        );
+
+        self::assertSame(
+            '<a>Empty double-quoted link</a><a>Empty single-quoted link</a>',
+            $footer
+        );
+    }
+
     public function testFooterAllowsMailtoLinks(): void
     {
         $footer = $this->service->sanitizeFooter('<a href="mailto:support@example.com">Email us</a>');
