@@ -119,7 +119,7 @@ final class AttachmentService
 
             $row = $document->fields;
             $docDirectory = defined('GLPI_DOC_DIR') ? constant('GLPI_DOC_DIR') : '';
-            if (!is_string($docDirectory) || $docDirectory === '') {
+            if ($docDirectory === '') {
                 return null;
             }
 

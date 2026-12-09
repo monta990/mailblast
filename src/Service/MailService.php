@@ -143,10 +143,11 @@ final class MailService
                     }
                     $allParts = array_values($email->getAttachments());
                     $inlineImages = array_values($inlineImages);
-                    $imgStart = count($allParts) - count($inlineImages);
-                    $cidMap   = [];
-                    foreach ($inlineImages as $i => $img) {
-                        $cidMap['cid:' . $img['cid']] = 'cid:' . $allParts[$imgStart + $i]->getContentId();
+                    $inlineParts = array_values(array_slice($allParts, -count($inlineImages)));
+                    $cidMap = [];
+                    foreach ($inlineParts as $index => $part) {
+                        $image = $inlineImages[$index];
+                        $cidMap['cid:' . $image['cid']] = 'cid:' . $part->getContentId();
                     }
                     $html = str_replace(array_keys($cidMap), array_values($cidMap), $html);
                 }
