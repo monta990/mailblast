@@ -1,10 +1,7 @@
 parameters:
     level: 5
     paths:
-        - plugins/mailblast/src
-        - plugins/mailblast/setup.php
-        - plugins/mailblast/hook.php
-    excludePaths:
-        analyse:
-            - ../glpi/plugins/mailblast/src/Service/ViewService.php
+        - ../glpi/plugins/mailblast/src
+        - ../glpi/plugins/mailblast/setup.php
+        - ../glpi/plugins/mailblast/hook.php
     treatPhpDocTypesAsCertain: false

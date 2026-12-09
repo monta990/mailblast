@@ -69,17 +69,17 @@ final class ViewService
         // Html::script() is GLPI's compatibility boundary for CSP nonces.
         // Newer GLPI versions add the response nonce; older supported GLPI 11
         // versions without the Twig csp_nonce() function still render normally.
-        $scriptTags = \\Html::script(
+        $scriptTags = \Html::script(
             $editorConfigUrl,
             ['version' => PLUGIN_MAILBLAST_VERSION],
             false
         );
-        $scriptTags .= \\Html::script(
+        $scriptTags .= \Html::script(
             'plugins/mailblast/js/mailblast_editor.js',
             ['version' => PLUGIN_MAILBLAST_VERSION],
             false
         );
-        $scriptTags .= \\Html::script(
+        $scriptTags .= \Html::script(
             'plugins/mailblast/js/mailblast_send.js',
             ['version' => PLUGIN_MAILBLAST_VERSION],
             false

@@ -31,11 +31,9 @@ final class MailBlastController extends AbstractController
         Session::checkRight('config', UPDATE);
         $viewService = new ViewService();
         $bodyId = 'mb_body_' . bin2hex(random_bytes(6));
-        $editorConfigUrl = $this->generatePluginUrl(
-            'mailblast_editor_config',
-            $request,
-            ['bodyId' => $bodyId]
-        );
+        // Html::script() prepends GLPI's root_doc itself. Keep this URL
+        // relative to the GLPI root so subdirectory installs are not prefixed twice.
+        $editorConfigUrl = 'plugins/mailblast/EditorConfig/' . $bodyId;
 
         return $this->render('@mailblast/send.html.twig', $viewService->getSendViewData(
             $this->generatePluginUrl('mailblast_action', $request),
