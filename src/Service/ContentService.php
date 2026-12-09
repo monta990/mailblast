@@ -66,12 +66,12 @@ final class ContentService
                     if (preg_match('~(?:^|\s)href\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s>]+))~i', $attributes, $href) !== 1) {
                         $rebuilt = '<a>';
                     } else {
-                        $rawUrl = $href[1] ?? '';
+                        $rawUrl = $href[1];
                         if ($rawUrl === '') {
-                            $rawUrl = $href[2] ?? '';
+                            $rawUrl = $href[2];
                         }
                         if ($rawUrl === '') {
-                            $rawUrl = $href[3] ?? '';
+                            $rawUrl = $href[3];
                         }
                         $url = trim(html_entity_decode($rawUrl, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
                         $scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));

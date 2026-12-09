@@ -56,9 +56,7 @@ final class MailService
 
         $sender = [];
         try {
-            if (class_exists('\Config') && method_exists('\Config', 'getEmailSender')) {
-                $sender = @\Config::getEmailSender($entityId);
-            }
+            $sender = \Config::getEmailSender($entityId);
         } catch (\Throwable $e) {
             $sender = [];
         }
@@ -235,7 +233,7 @@ final class MailService
     
             foreach ($recipients as $recipient) {
                 $toEmail = trim($recipient['email']);
-                $toName  = $recipient['name'] ?? '';
+                $toName  = $recipient['name'];
     
                 if (!filter_var($toEmail, FILTER_VALIDATE_EMAIL)) {
                     $errors[] = $toEmail . ': ' . __('Invalid address', 'mailblast');
