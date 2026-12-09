@@ -118,9 +118,14 @@ final class AttachmentService
             }
 
             $row = $document->fields;
-            $rawPath = GLPI_DOC_DIR . '/' . (string) ($row['filepath'] ?? '');
+            $docDirectory = defined('GLPI_DOC_DIR') ? constant('GLPI_DOC_DIR') : '';
+            if (!is_string($docDirectory) || $docDirectory === '') {
+                return null;
+            }
+
+            $rawPath = $docDirectory . '/' . (string) ($row['filepath'] ?? '');
             $fullPath = realpath($rawPath);
-            $docBase = realpath(GLPI_DOC_DIR);
+            $docBase = realpath($docDirectory);
     
             if ($fullPath === false || $docBase === false
                 || !str_starts_with($fullPath, $docBase . DIRECTORY_SEPARATOR)) {

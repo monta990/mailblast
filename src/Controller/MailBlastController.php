@@ -106,7 +106,7 @@ final class MailBlastController extends AbstractController
                     'X-Content-Type-Options' => 'nosniff',
                 ]);
             }
-            $scriptSource = $scriptNodes->item(0)?->textContent ?? '';
+            $scriptSource = $scriptNodes->item(0)->textContent;
         } finally {
             libxml_clear_errors();
             libxml_use_internal_errors($previousLibxmlState);
