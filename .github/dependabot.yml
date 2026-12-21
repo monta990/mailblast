@@ -6,7 +6,7 @@ updates:
       interval: weekly
       day: monday
       time: "09:00"
-      timezone: America/Mexico_City
+      timezone: America/Hermosillo
     groups:
       github-actions:
         patterns:
