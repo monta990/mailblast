@@ -15,6 +15,19 @@
   window.mbConfig = cfg;
   const i18n = cfg.i18n || {};
 
+  function mbElement(id) { return document.getElementById(id); }
+
+  // Shared by the mass-send and test-send handlers, which live in separate IIFEs.
+  function mbGetCsrfToken() {
+    var el = document.querySelector('input[name="_glpi_csrf_token"]');
+    return el ? el.value : '';
+  }
+
+  function mbAppendCsrfToken(formData, token) {
+    var value = (typeof token === 'undefined') ? mbGetCsrfToken() : token;
+    if (value) formData.append('_glpi_csrf_token', value);
+  }
+
   // Read the editor's text representation only. Never reinterpret editor
   // content as HTML in the page DOM.
   function hasBodyText(textarea) {
@@ -303,8 +316,6 @@
       });
     }());
 
-    function $$(id) { return document.getElementById(id); }
-    function csrfToken() { var el = document.querySelector('input[name="_glpi_csrf_token"]'); return el ? el.value : ''; }
     function updateCsrf(token) {
       if (!token) return;
       var el = document.querySelector('input[name="_glpi_csrf_token"]');
@@ -314,11 +325,11 @@
     // ── Sender preview (Reply-To override indicator) ────────────────────────
 
     function updateSenderPreview() {
-      var box  = $$('mb_senderPreview');
-      var text = $$('mb_senderPreviewText');
+      var box  = mbElement('mb_senderPreview');
+      var text = mbElement('mb_senderPreviewText');
       if (!box || !text) return;
 
-      var replyEl = $$('mb_replyToUser');
+      var replyEl = mbElement('mb_replyToUser');
 
       var replyEmail = '';
       if (replyEl && replyEl.value !== '0') {
@@ -338,23 +349,23 @@
     }
 
     (function wireSenderPreview() {
-      var replyEl = $$('mb_replyToUser');
+      var replyEl = mbElement('mb_replyToUser');
       if (!replyEl) return;
       replyEl.addEventListener('change', updateSenderPreview);
       updateSenderPreview();
     }());
 
     function showFormAlert(msg) {
-      var el = $$('mb_formAlert');
+      var el = mbElement('mb_formAlert');
       if (!el) return;
       el.textContent = msg;
       el.style.display = '';
       el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
-    function hideFormAlert() { var el = $$('mb_formAlert'); if (el) el.style.display = 'none'; }
+    function hideFormAlert() { var el = mbElement('mb_formAlert'); if (el) el.style.display = 'none'; }
 
     function setStatus(msg, type) {
-      var sl = $$('mb_statusLine');
+      var sl = mbElement('mb_statusLine');
       if (!sl) return;
       if (!msg) { sl.style.display = 'none'; return; }
       sl.className   = 'alert py-2 small mb-3 alert-' + (type || 'info');
@@ -363,13 +374,13 @@
     }
 
     function setCounters(sent, errors, pending) {
-      var eS = $$('mb_countSent');    if (eS) eS.textContent = sent;
-      var eE = $$('mb_countError');   if (eE) eE.textContent = errors;
-      var eP = $$('mb_countPending'); if (eP) eP.textContent = pending;
+      var eS = mbElement('mb_countSent');    if (eS) eS.textContent = sent;
+      var eE = mbElement('mb_countError');   if (eE) eE.textContent = errors;
+      var eP = mbElement('mb_countPending'); if (eP) eP.textContent = pending;
     }
 
     function setBar(pct) {
-      var b = $$('mb_progressBar');
+      var b = mbElement('mb_progressBar');
       if (!b) return;
       b.style.width = pct + '%';
       b.textContent = pct + '%';
@@ -377,8 +388,8 @@
     }
 
     function addErrorItem(msg) {
-      var es = $$('mb_errorSection');
-      var el = $$('mb_errorList');
+      var es = mbElement('mb_errorSection');
+      var el = mbElement('mb_errorList');
       if (es) es.style.display = '';
       if (el) { var li = document.createElement('li'); li.textContent = msg; el.appendChild(li); }
     }
@@ -386,14 +397,14 @@
     function finish(errMsg) {
       if (_ticker) { clearInterval(_ticker); _ticker = null; }
 
-      var cb = $$('mb_cancelSend');
-      var cl = $$('mb_closeProgress');
-      var dl = $$('mb_downloadReport');
+      var cb = mbElement('mb_cancelSend');
+      var cl = mbElement('mb_closeProgress');
+      var dl = mbElement('mb_downloadReport');
       if (cb) cb.classList.add('d-none');
       if (cl) cl.classList.remove('d-none');
       if (dl) dl.classList.remove('d-none');
 
-      var b = $$('mb_progressBar');
+      var b = mbElement('mb_progressBar');
       if (b) {
         b.classList.remove('progress-bar-animated', 'progress-bar-striped');
         if (_cancelled)  b.classList.add('bg-secondary');
@@ -422,7 +433,7 @@
     // ── Report download (XLSX) ───────────────────────────────────────────────
 
     (function() {
-      var dlBtn = $$('mb_downloadReport');
+      var dlBtn = mbElement('mb_downloadReport');
       if (!dlBtn) return;
       dlBtn.addEventListener('click', function() {
         if (!_reportRows.length) return;
@@ -432,9 +443,9 @@
                         + (i18n.generating || 'Generating…');
 
         var fd = new FormData();
-        fd.append('_glpi_csrf_token', csrfToken());
+        mbAppendCsrfToken(fd);
         fd.append('rows',    JSON.stringify(_reportRows));
-        fd.append('subject', ($$('mb_subject') || {}).value || '');
+        fd.append('subject', (mbElement('mb_subject') || {}).value || '');
 
         fetch(cfg.reportAction, { method: 'POST', body: fd })
           .then(function(r) {
@@ -494,7 +505,7 @@
       if (_cancelled) { finish(); return; }
 
       var fd = new FormData();
-      fd.append('_glpi_csrf_token', csrfToken());
+      mbAppendCsrfToken(fd);
       fd.append('action',          'queue_process');
       fd.append('send_id',         _sendId);
       fd.append('offset',          offset);
@@ -519,7 +530,7 @@
           var pct = _total > 0 ? Math.round((processed / _total) * 100) : 0;
           setBar(pct);
           setCounters(_totalSent, _totalErrors, Math.max(0, _total - processed));
-          var lbl = $$('mb_progressLabel2');
+          var lbl = mbElement('mb_progressLabel2');
           if (lbl) lbl.textContent = processed + ' / ' + _total;
 
           if (data.error_list && data.error_list.length) {
@@ -552,7 +563,7 @@
     // ── Start send ───────────────────────────────────────────────────────────
 
     function startSend() {
-      var form = $$('mb_sendForm');
+      var form = mbElement('mb_sendForm');
       if (!form) return;
 
       _cancelled   = false;
@@ -569,34 +580,34 @@
       setStatus('');
       setBar(0);
       setCounters(0, 0, 0);
-      var lbl = $$('mb_progressLabel2'); if (lbl) lbl.textContent = '0 / 0';
-      var el  = $$('mb_elapsed');        if (el)  el.textContent  = '0s';
-      var es  = $$('mb_errorSection');   if (es)  es.style.display = 'none';
-      var eli = $$('mb_errorList');      if (eli) eli.innerHTML   = '';
-      var b   = $$('mb_progressBar');
+      var lbl = mbElement('mb_progressLabel2'); if (lbl) lbl.textContent = '0 / 0';
+      var el  = mbElement('mb_elapsed');        if (el)  el.textContent  = '0s';
+      var es  = mbElement('mb_errorSection');   if (es)  es.style.display = 'none';
+      var eli = mbElement('mb_errorList');      if (eli) eli.innerHTML   = '';
+      var b   = mbElement('mb_progressBar');
       if (b) {
         b.className = 'progress-bar progress-bar-striped progress-bar-animated fw-semibold';
         b.style.width = '0%'; b.textContent = '0%';
         b.setAttribute('aria-valuenow', 0);
       }
 
-      var cb = $$('mb_cancelSend');
-      var cl = $$('mb_closeProgress');
-      var dl = $$('mb_downloadReport');
+      var cb = mbElement('mb_cancelSend');
+      var cl = mbElement('mb_closeProgress');
+      var dl = mbElement('mb_downloadReport');
       if (cb) { cb.classList.remove('d-none', 'btn-danger'); cb.classList.add('btn-outline-danger'); cb.disabled = false; cb.innerHTML = '<i class="ti ti-x me-1"></i>' + (i18n.cancel || 'Cancel'); }
       if (cl) cl.classList.add('d-none');
       if (dl) dl.classList.add('d-none');
 
       if (_ticker) clearInterval(_ticker);
       _ticker = setInterval(function() {
-        var el2 = $$('mb_elapsed');
+        var el2 = mbElement('mb_elapsed');
         if (el2) el2.textContent = Math.floor((Date.now() - _startTime) / 1000) + 's';
       }, 1000);
 
       if (!_progressModal) {
-        _progressModal = new bootstrap.Modal($$('mb_progressModal'));
-        $$('mb_progressModal').addEventListener('hidden.bs.modal', function() {
-          var banner = $$('mb_summaryBanner');
+        _progressModal = new bootstrap.Modal(mbElement('mb_progressModal'));
+        mbElement('mb_progressModal').addEventListener('hidden.bs.modal', function() {
+          var banner = mbElement('mb_summaryBanner');
           if (!banner || (!_totalSent && !_totalErrors)) return;
           var type    = _totalErrors > 0 ? (_totalSent === 0 ? 'danger' : 'warning') : 'success';
           var icon    = _totalErrors > 0 ? 'ti-alert-triangle' : 'ti-circle-check';
@@ -617,9 +628,9 @@
       _progressModal.show();
 
       var fd = new FormData();
-      fd.append('_glpi_csrf_token', csrfToken());
+      mbAppendCsrfToken(fd);
       fd.append('action',  'queue_init');
-      fd.append('subject', ($$('mb_subject') || {}).value || '');
+      fd.append('subject', (mbElement('mb_subject') || {}).value || '');
 
       if (typeof tinymce !== 'undefined') { try { tinymce.triggerSave(); } catch(e) {} }
       var bodyEl   = document.querySelector('textarea[name="body"]');
@@ -646,7 +657,7 @@
               inline_images_b64: Array.isArray(data.inline_images_b64) ? data.inline_images_b64 : []
             };
             setCounters(0, 0, _total);
-            var lbl2 = $$('mb_progressLabel2'); if (lbl2) lbl2.textContent = '0 / ' + _total;
+            var lbl2 = mbElement('mb_progressLabel2'); if (lbl2) lbl2.textContent = '0 / ' + _total;
             if (_total === 0) {
               finish();
               setStatus(i18n.noActiveUsers || 'No active users with registered email found', 'warning');
@@ -683,27 +694,27 @@
 
     // ── Wire: Send All ───────────────────────────────────────────────────────
 
-    const sendAllBtn = $$('mb_sendAll');
+    const sendAllBtn = mbElement('mb_sendAll');
     if (sendAllBtn) {
       sendAllBtn.addEventListener('click', function() {
-        var subjectEl = $$('mb_subject');
+        var subjectEl = mbElement('mb_subject');
         if (!subjectEl || !subjectEl.value.trim()) { showFormAlert(i18n.subjectRequired || 'Subject is required'); return; }
         if (typeof tinymce !== 'undefined') { try { tinymce.triggerSave(); } catch(e) {} }
         var bodyEl   = document.querySelector('textarea[name="body"]');
         if (!hasBodyText(bodyEl)) { hideFormAlert(); showFormAlert(i18n.bodyRequired || 'Body is required'); return; }
         hideFormAlert();
-        if (!_confirmModal) _confirmModal = new bootstrap.Modal($$('mb_confirmModal'));
+        if (!_confirmModal) _confirmModal = new bootstrap.Modal(mbElement('mb_confirmModal'));
         _confirmModal.show();
       });
     }
 
     // ── Wire: Confirm Send ───────────────────────────────────────────────────
 
-    const confirmBtn = $$('mb_confirmSend');
+    const confirmBtn = mbElement('mb_confirmSend');
     if (confirmBtn) {
       confirmBtn.addEventListener('click', function() {
         if (_confirmModal) _confirmModal.hide();
-        var modalEl = $$('mb_confirmModal');
+        var modalEl = mbElement('mb_confirmModal');
         if (modalEl) {
           modalEl.addEventListener('hidden.bs.modal', function() { startSend(); }, { once: true });
         } else {
@@ -714,7 +725,7 @@
 
     // ── Wire: Cancel ─────────────────────────────────────────────────────────
 
-    const cancelBtn = $$('mb_cancelSend');
+    const cancelBtn = mbElement('mb_cancelSend');
     if (cancelBtn && !_cancelBound) {
       _cancelBound = true;
       cancelBtn.addEventListener('click', function() {
@@ -777,10 +788,7 @@
       var _testBtn = document.getElementById('mb_sendTest');
       if (!_testBtn) return;
 
-      var _csrfToken = (function() {
-        var el = document.querySelector('input[name="_glpi_csrf_token"]');
-        return el ? el.value : '';
-      }());
+      var _csrfToken = mbGetCsrfToken();
 
       function _updateCsrf(newToken) {
         if (!newToken) return;
@@ -811,7 +819,7 @@
 
         function doSend() {
           var fd = new FormData();
-          fd.append('_glpi_csrf_token', _csrfToken);
+          mbAppendCsrfToken(fd, _csrfToken);
           fd.append('action',           'test_send');
           fd.append('subject',          subjectVal);
           fd.append('attachments_b64',  JSON.stringify(attB64));

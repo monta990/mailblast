@@ -29,20 +29,26 @@ jobs:
       matrix:
         include:
           - php: "8.2"
+            symfony_mailer: "^6.4"
             experimental: false
           - php: "8.3"
+            symfony_mailer: "^7.4"
             experimental: false
           - php: "8.4"
+            symfony_mailer: "^7.4"
             experimental: false
           - php: "8.5"
+            symfony_mailer: "^7.4"
             experimental: false
           - php: "8.6"
+            symfony_mailer: "^7.4"
             experimental: false
           # setup-php resolves 8.7 to the next-release nightly build.
           - php: "8.7"
+            symfony_mailer: "^7.4"
             experimental: true
     continue-on-error: ${{ matrix.experimental }}
-    name: CLI and package checks — PHP ${{ matrix.php }}${{ matrix.experimental && ' (experimental)' || '' }}
+    name: CLI and package checks — PHP ${{ matrix.php }} / Symfony Mailer ${{ matrix.symfony_mailer }}${{ matrix.experimental && ' (experimental)' || '' }}
 
     steps:
       - name: Checkout
@@ -68,7 +74,7 @@ jobs:
             --no-interaction \
             --no-progress \
             --no-scripts \
-            "symfony/mailer:^7.2"
+            "symfony/mailer:${{ matrix.symfony_mailer }}"
           echo "GLPI_ROOT=$RUNNER_TEMP/mailblast-test-deps" >> "$GITHUB_ENV"
 
       - name: Install release validation tools
@@ -95,6 +101,10 @@ jobs:
         run: |
           node --check public/js/mailblast_editor.js
           node --check public/js/mailblast_send.js
+          node --check tests/js/test-send-smoke.js
+
+      - name: Smoke-test Test send with and without legacy CSRF
+        run: node tests/js/test-send-smoke.js
 
       - name: Validate PSR-4 namespace and class mapping
         run: php tests/check-psr4.php src 'GlpiPlugin\Mailblast'

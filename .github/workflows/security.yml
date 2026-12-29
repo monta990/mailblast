@@ -28,9 +28,18 @@ jobs:
           - glpi_branch: "11.0/bugfixes"
             glpi_line: "11.x"
             php: "8.2"
+            symfony_mailer_major: "6"
+            glpi_major: "11"
           - glpi_branch: "12.0/bugfixes"
             glpi_line: "12.x"
             php: "8.3"
+            symfony_mailer_major: "7"
+            glpi_major: "12"
+          - glpi_branch: "main"
+            glpi_line: "13.x"
+            php: "8.3"
+            symfony_mailer_major: "7"
+            glpi_major: "13"
 
     steps:
       # Branch and PR source are inspected only in this unprivileged read-only job.
@@ -53,7 +62,7 @@ jobs:
         uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: ${{ matrix.php }}
-          extensions: bcmath, curl, dom, fileinfo, gd, intl, ldap, mbstring, mysqli, sodium, xml, xmlwriter, zip
+          extensions: bcmath, curl, dom, fileinfo, gd, intl, ldap, mbstring, mysqli, pdo_mysql, sodium, xml, xmlwriter, zip
           tools: composer:v2
           coverage: none
 
@@ -79,8 +88,8 @@ jobs:
           mkdir -p glpi/plugins/mailblast
           cp -a setup.php hook.php src templates locales public plugin.xml glpi/plugins/mailblast/
 
-      - name: Verify GLPI API compatibility
-        run: php tests/validate-glpi.php "$GITHUB_WORKSPACE/glpi" "$GITHUB_WORKSPACE/glpi/plugins/mailblast"
+      - name: Verify GLPI API and Symfony Mailer compatibility
+        run: php tests/validate-glpi.php "$GITHUB_WORKSPACE/glpi" "$GITHUB_WORKSPACE/glpi/plugins/mailblast" "${{ matrix.symfony_mailer_major }}" "${{ matrix.glpi_major }}"
 
       - name: Verify plugin PSR-4 namespace and class-to-file mapping
         run: php tests/check-psr4.php "$GITHUB_WORKSPACE/glpi/plugins/mailblast/src" 'GlpiPlugin\Mailblast'

@@ -6,6 +6,15 @@ Versioning follows Semantic Versioning.
 
 ---
 
+## [1.8.6] — 2026-12-29
+
+### Compatibility
+
+- Adds GLPI 13 compatibility while preserving support for GLPI 11 and 12.
+- Centralizes GLPI 11's legacy CSRF token handling in `CsrfToken`; GLPI 12 and 13 use the core browser-origin protection without sending legacy tokens.
+- Keeps Symfony Mailer and Mime provided by GLPI, testing Symfony 6.4 on GLPI 11 and Symfony 7.4 on GLPI 12/13.
+- Extends the GLPI-aware CI and release contracts to all three supported core branches, including GLPI 13's `NonceContext`-based script nonce implementation.
+
 ## [1.8.5] — 2026-12-08
 
 ### Security
