@@ -104,7 +104,7 @@ final class ViewService
             'editor_html' => $editorHtml,
             'footer_html' => $footerHtml,
             'can_config' => Session::haveRight('config', UPDATE),
-            'csrf_token' => Session::getNewCSRFToken(),
+            'csrf_token' => CsrfToken::get(),
             'entities' => $entities,
             'profiles' => $profiles,
             'users' => $users,

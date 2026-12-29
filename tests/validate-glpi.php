@@ -3,8 +3,15 @@ declare(strict_types=1);
 
 $glpiRoot = $argv[1] ?? '';
 $pluginRoot = $argv[2] ?? '';
-if ($glpiRoot === '' || $pluginRoot === '' || !is_dir($glpiRoot) || !is_dir($pluginRoot)) {
-    fwrite(STDERR, "Usage: php tests/validate-glpi.php <glpi-root> <plugin-root>" . PHP_EOL);
+$expectedGlpiMajor = $argv[4] ?? '';
+if (
+    $glpiRoot === ''
+    || $pluginRoot === ''
+    || !is_dir($glpiRoot)
+    || !is_dir($pluginRoot)
+    || !in_array($expectedGlpiMajor, ['11', '12', '13'], true)
+) {
+    fwrite(STDERR, "Usage: php tests/validate-glpi.php <glpi-root> <plugin-root> <expected-symfony-mailer-major> <expected-glpi-major>" . PHP_EOL);
     exit(2);
 }
 
@@ -28,7 +35,7 @@ $requiredCoreSymbols = [
         'addPrefix(sprintf(\'/%s/%s/\', $plugin_dir, $plugin_key))',
     ],
     'src/Html.php' => [
-        'function initEditorSystem(', 'array $plugins_to_remove',
+        'function initEditorSystem(', 'array $plugins_to_remove', 'function script(',
     ],
     'src/GLPIMailer.php' => [
         'function buildDsn(bool $with_clear_password): string',
@@ -64,24 +71,55 @@ $htmlSource = is_file($htmlSourcePath) ? file_get_contents($htmlSourcePath) : fa
 if ($htmlSource === false) {
     $errors[] = 'GLPI Html.php is missing or unreadable; CSP script handling cannot be verified.';
 } else {
-    // Html::script() must add GLPI's nonce itself. This is the supported
-    // compatibility path for generated external script tags (including Twig
-    // views that receive their markup from PHP).
+    // GLPI 11/12 expose getCspNonceAttribute(); GLPI 13 adds the
+    // response nonce directly in Html::script() through NonceContext.
     $scriptMethodPattern = '~public\\s+static\\s+function\\s+script\\s*\\([^)]*\\)\\s*\\{(?<body>.*?)^[ \\t]{4}\\}~ms';
-    if (
-        preg_match($scriptMethodPattern, $htmlSource, $scriptMethod) !== 1
-        || !str_contains($scriptMethod['body'], 'self::getCspNonceAttribute()')
-    ) {
-        $errors[] = 'GLPI Html::script() must add its response CSP nonce through getCspNonceAttribute().';
+    if (preg_match($scriptMethodPattern, $htmlSource, $scriptMethod) !== 1) {
+        $errors[] = 'GLPI Html::script() method could not be inspected for CSP nonce handling.';
+    } else {
+        $scriptBody = $scriptMethod['body'];
+        $usesLegacyNonceHelper = str_contains($scriptBody, 'self::getCspNonceAttribute()');
+        $usesDirectNonceContext = str_contains($scriptBody, 'NonceContext::getServiceInstance()->getNonce()');
+
+        if (!$usesLegacyNonceHelper && !$usesDirectNonceContext) {
+            $errors[] = 'GLPI Html::script() must attach the active response CSP nonce.';
+        }
+
+        $nonceMethodPattern = '~private\\s+static\\s+function\\s+getCspNonceAttribute\\s*\\(\\)\\s*:\\s*string\\s*\\{(?<body>.*?)^[ \\t]{4}\\}~ms';
+        if ($usesLegacyNonceHelper) {
+            if (
+                preg_match($nonceMethodPattern, $htmlSource, $nonceMethod) !== 1
+                || !str_contains($nonceMethod['body'], 'CspState::isEnabled()')
+                || !str_contains($nonceMethod['body'], 'NonceContext::getServiceInstance()->getNonce()')
+            ) {
+                $errors[] = 'GLPI 11/12 CSP nonce helper must honor CspState and use the active NonceContext.';
+            }
+        } elseif (!$usesDirectNonceContext) {
+            $errors[] = 'GLPI 13 Html::script() must resolve its nonce through NonceContext.';
+        }
     }
 
-    $nonceMethodPattern = '~private\\s+static\\s+function\\s+getCspNonceAttribute\\s*\\(\\)\\s*:\\s*string\\s*\\{(?<body>.*?)^[ \\t]{4}\\}~ms';
-    if (
-        preg_match($nonceMethodPattern, $htmlSource, $nonceMethod) !== 1
-        || !str_contains($nonceMethod['body'], 'CspState::isEnabled()')
-        || !str_contains($nonceMethod['body'], 'NonceContext::getServiceInstance()->getNonce()')
-    ) {
-        $errors[] = 'GLPI Html CSP nonce helper must use the active response NonceContext when CSP is enabled.';
+    $sessionSourcePath = rtrim($glpiRoot, DIRECTORY_SEPARATOR) . '/src/Session.php';
+    $sessionSource = is_file($sessionSourcePath) ? file_get_contents($sessionSourcePath) : false;
+    $hasLegacyCsrfApi = is_string($sessionSource)
+        && preg_match('/function\\s+getNewCSRFToken\\s*\\(/', $sessionSource) === 1;
+
+    if ($expectedGlpiMajor === '11') {
+        if (!$hasLegacyCsrfApi) {
+            $errors[] = 'GLPI 11 must expose Session::getNewCSRFToken() for its legacy CSRF flow.';
+        }
+    } else {
+        $csrfCheckerPath = rtrim($glpiRoot, DIRECTORY_SEPARATOR) . '/src/Glpi/Http/CsrfChecker.php';
+        $csrfCheckerSource = is_file($csrfCheckerPath) ? file_get_contents($csrfCheckerPath) : false;
+        if (!is_string($csrfCheckerSource) || !str_contains($csrfCheckerSource, 'Sec-Fetch-Site')) {
+            $errors[] = "GLPI {$expectedGlpiMajor} must expose the browser-origin CsrfChecker API.";
+        }
+    }
+
+    $pluginCsrfPath = rtrim($pluginRoot, DIRECTORY_SEPARATOR) . '/src/Service/CsrfToken.php';
+    $pluginCsrfSource = is_file($pluginCsrfPath) ? file_get_contents($pluginCsrfPath) : false;
+    if (!is_string($pluginCsrfSource) || !str_contains($pluginCsrfSource, 'Session::getNewCSRFToken')) {
+        $errors[] = 'Mail Blast must isolate the legacy GLPI 11 API in its CsrfToken provider.';
     }
 }
 
@@ -97,7 +135,28 @@ if (!is_file($autoloadFile)) {
         );
     }
 
+    $expectedSymfonyMailerMajor = $argv[3] ?? '';
+    if ($expectedSymfonyMailerMajor !== '') {
+        if (!class_exists(Composer\InstalledVersions::class)) {
+            $errors[] = 'Composer InstalledVersions is unavailable; Symfony Mailer version cannot be verified.';
+        } else {
+            $installedSymfonyMailer = Composer\InstalledVersions::getVersion('symfony/mailer');
+            if (
+                !is_string($installedSymfonyMailer)
+                || preg_match('/^v?(\\d+)\\./', $installedSymfonyMailer, $mailerVersionMatch) !== 1
+                || $mailerVersionMatch[1] !== $expectedSymfonyMailerMajor
+            ) {
+                $errors[] = sprintf(
+                    'GLPI requires Symfony Mailer major %s, but the installed package version is %s.',
+                    $expectedSymfonyMailerMajor,
+                    is_string($installedSymfonyMailer) ? $installedSymfonyMailer : '(not installed)'
+                );
+            }
+        }
+    }
+
     $runtimeSymbols = [
+        'GlpiPlugin\\Mailblast\\Service\\CsrfToken',
         'Glpi\\Controller\\AbstractController',
         'Glpi\\Security\\Attribute\\SecurityStrategy',
         'Glpi\\Http\\Firewall',
@@ -162,6 +221,7 @@ if (!is_file($autoloadFile)) {
 }
 
 $pluginFiles = [
+    'src/Service/CsrfToken.php',
     'setup.php', 'hook.php', 'src/Controller/MailBlastController.php',
     'src/Service/ActionService.php', 'src/Service/AttachmentService.php',
     'src/Service/ConfigurationService.php', 'src/Service/ContentService.php',
@@ -180,7 +240,7 @@ $setup = file_get_contents(rtrim($pluginRoot, DIRECTORY_SEPARATOR) . '/setup.php
 if (!is_string($setup) || !str_contains($setup, "define('PLUGIN_MAILBLAST_MIN_GLPI', '11.0.0')")) {
     $errors[] = 'Plugin minimum GLPI declaration is missing.';
 }
-if (!is_string($setup) || !str_contains($setup, "define('PLUGIN_MAILBLAST_MAX_GLPI', '12.99.99')")) {
+if (!is_string($setup) || !str_contains($setup, "define('PLUGIN_MAILBLAST_MAX_GLPI', '13.99.99')")) {
     $errors[] = 'Plugin maximum GLPI declaration is missing.';
 }
 

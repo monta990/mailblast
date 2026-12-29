@@ -64,7 +64,9 @@
   {% endfor %}
 
   <form method="POST" action="{{ config_url }}">
+    {% if csrf_token is not empty %}
     <input type="hidden" name="_glpi_csrf_token" value="{{ csrf_token }}">
+    {% endif %}
 
     <div class="card mb-4">
       <div class="card-header fw-bold">

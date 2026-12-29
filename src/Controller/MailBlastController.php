@@ -7,6 +7,7 @@ use Glpi\Security\Attribute\SecurityStrategy;
 use GlpiPlugin\Mailblast\Service\ActionService;
 use GlpiPlugin\Mailblast\Service\ConfigurationService;
 use GlpiPlugin\Mailblast\Service\ContentService;
+use GlpiPlugin\Mailblast\Service\CsrfToken;
 use GlpiPlugin\Mailblast\Service\ReportService;
 use GlpiPlugin\Mailblast\Service\RecipientService;
 use GlpiPlugin\Mailblast\Service\ViewService;
@@ -166,7 +167,7 @@ final class MailBlastController extends AbstractController
             'timezone' => date_default_timezone_get(),
             'send_url' => $this->generatePluginUrl('mailblast_send', $request),
             'config_url' => $this->generatePluginUrl('mailblast_configuration', $request),
-            'csrf_token' => Session::getNewCSRFToken(),
+            'csrf_token' => CsrfToken::get(),
             'save_label' => _sx('button', 'Save'),
             'version_check' => $configurationService->checkLatestVersion(),
         ]);
@@ -251,22 +252,20 @@ final class MailBlastController extends AbstractController
         try {
             $rows = json_decode((string) $request->request->get('rows', '[]'), true) ?? [];
             if (!is_array($rows)) {
-                return new JsonResponse([
+                return new JsonResponse($this->withLegacyCsrfToken([
                     'ok' => false,
                     'error' => __('Invalid report data.', 'mailblast'),
-                    'csrf' => Session::getNewCSRFToken(),
-                ], 400);
+                ]), 400);
             }
 
             $subject = trim(strip_tags((string) $request->request->get('subject', '')));
             $report = (new ReportService())->generate($rows, $subject);
 
-            return new JsonResponse([
+            return new JsonResponse($this->withLegacyCsrfToken([
                 'ok' => true,
                 'data' => $report['data'],
                 'filename' => $report['filename'],
-                'csrf' => Session::getNewCSRFToken(),
-            ]);
+            ]));
         } catch (\Throwable $e) {
             \Toolbox::logInFile(
                 'mailblast',
@@ -274,11 +273,10 @@ final class MailBlastController extends AbstractController
                 true
             );
 
-            return new JsonResponse([
+            return new JsonResponse($this->withLegacyCsrfToken([
                 'ok' => false,
                 'error' => $e->getMessage(),
-                'csrf' => Session::getNewCSRFToken(),
-            ], 500);
+            ]), 500);
         }
     }
 
@@ -312,17 +310,32 @@ final class MailBlastController extends AbstractController
     private function respond(array $payload): Response
     {
         $status = ($payload['ok'] ?? false) ? 200 : 400;
-        $payload['csrf'] = Session::getNewCSRFToken();
-        return new JsonResponse($payload, $status);
+        return new JsonResponse($this->withLegacyCsrfToken($payload), $status);
+    }
+
+    /**
+     * Include the legacy token only on GLPI 11. GLPI 12 and 13 validate
+     * browser-origin headers in the core and must not receive token fields.
+     *
+     * @param array<string, mixed> $payload
+     * @return array<string, mixed>
+     */
+    private function withLegacyCsrfToken(array $payload): array
+    {
+        $token = CsrfToken::get();
+        if ($token !== '') {
+            $payload['csrf'] = $token;
+        }
+
+        return $payload;
     }
 
     private function jsonError(string $message, int $status = 400): JsonResponse
     {
-        return new JsonResponse([
+        return new JsonResponse($this->withLegacyCsrfToken([
             'ok' => false,
             'error' => $message,
-            'csrf' => Session::getNewCSRFToken(),
-        ], $status);
+        ]), $status);
     }
 
 }

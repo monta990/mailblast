@@ -24,6 +24,9 @@ $controller = $read('src/Controller/MailBlastController.php');
 $queue = $read('src/Service/QueueService.php');
 $action = $read('src/Service/ActionService.php');
 $viewService = $read('src/Service/ViewService.php');
+$csrfToken = $read('src/Service/CsrfToken.php');
+$sendJavascript = $read('public/js/mailblast_send.js');
+$configTemplate = $read('templates/config.html.twig');
 
 $version = null;
 if (preg_match("/define\\('PLUGIN_MAILBLAST_VERSION',\\s*'([^']+)'\\)/", $setup, $match) === 1) {
@@ -107,7 +110,7 @@ if ($version !== null) {
     if (!str_contains($setup, "define('PLUGIN_MAILBLAST_MIN_GLPI', '11.0.0')")) {
         $errors[] = 'The declared minimum GLPI version changed unexpectedly.';
     }
-    if (!str_contains($setup, "define('PLUGIN_MAILBLAST_MAX_GLPI', '12.99.99')")) {
+    if (!str_contains($setup, "define('PLUGIN_MAILBLAST_MAX_GLPI', '13.99.99')")) {
         $errors[] = 'The declared maximum GLPI version changed unexpectedly.';
     }
     if (!class_exists(SimpleXMLElement::class)) {
@@ -122,24 +125,56 @@ if ($version !== null) {
                 $errors[] = 'plugin.xml key must remain mailblast.';
             }
             $compatibility = [];
+            $downloadUrl = '';
+            $previousCompatibility = [];
+            $previousDownloadUrl = '';
             foreach ($xml->versions->version as $release) {
-                if ((string) $release->num === $version) {
+                $releaseVersion = (string) $release->num;
+                if ($releaseVersion === $version || $releaseVersion === '1.8.5') {
+                    $releaseCompatibility = [];
                     foreach ($release->compatibility as $item) {
-                        $compatibility[] = (string) $item;
+                        $releaseCompatibility[] = (string) $item;
+                    }
+                    if ($releaseVersion === $version) {
+                        $compatibility = $releaseCompatibility;
+                        $downloadUrl = (string) $release->download_url;
+                    } else {
+                        $previousCompatibility = $releaseCompatibility;
+                        $previousDownloadUrl = (string) $release->download_url;
                     }
                 }
             }
             sort($compatibility);
-            $expected = ['~11.0', '~12.0'];
+            $expected = ['~11.0', '~12.0', '~13.0'];
             sort($expected);
             if ($compatibility !== $expected) {
-                $errors[] = 'plugin.xml compatibility does not match the GLPI 11/12 support declared by setup.php.';
+                $errors[] = 'plugin.xml 1.8.6 compatibility must include GLPI 11, 12 and 13.';
+            }
+
+            $expectedDownloadUrl = sprintf(
+                'https://github.com/monta990/mailblast/releases/download/%1$s/mailblast-%1$s.zip',
+                $version
+            );
+            if ($downloadUrl !== $expectedDownloadUrl) {
+                $errors[] = 'plugin.xml download URL must point to the installable ZIP for the current plugin version.';
+            }
+
+            sort($previousCompatibility);
+            if ($previousCompatibility !== ['~11.0', '~12.0']) {
+                $errors[] = 'The historical 1.8.5 catalog entry must remain limited to GLPI 11 and 12.';
+            }
+            if ($previousDownloadUrl !== 'https://github.com/monta990/mailblast/releases/download/1.8.5/mailblast-1.8.5.zip') {
+                $errors[] = 'The historical 1.8.5 catalog entry must retain its original ZIP URL.';
+            }
+            if ($version !== '1.8.6') {
+                $errors[] = 'This compatibility release must use plugin version 1.8.6.';
             }
         }
     }
 }
 
 $requiredRuntimeFiles = [
+    'src/Service/CsrfToken.php',
     'setup.php', 'hook.php', 'plugin.xml', 'src/MailBlastMenu.php',
     'src/Controller/MailBlastController.php',
     'src/Service/ActionService.php', 'src/Service/AttachmentService.php',
@@ -187,6 +222,60 @@ foreach ($iterator as $file) {
     if ($actualClass !== $expectedClass) {
         $errors[] = "PSR-4 mismatch in {$relative}: expected {$expectedClass}, found {$actualClass}.";
     }
+}
+
+if (
+    !str_contains($csrfToken, 'Session::getNewCSRFToken')
+    || str_contains($controller, 'Session::getNewCSRFToken')
+    || str_contains($viewService, 'Session::getNewCSRFToken')
+) {
+    $errors[] = 'Legacy CSRF token calls must be isolated in the GLPI 11-only CsrfToken provider.';
+}
+
+require_once $root . '/src/Service/CsrfToken.php';
+$legacyProviderCalls = 0;
+$glpi11Token = \GlpiPlugin\Mailblast\Service\CsrfToken::forVersion(
+    '11.0.15',
+    static function (bool $standalone) use (&$legacyProviderCalls): string {
+        ++$legacyProviderCalls;
+        return 'glpi11-token';
+    }
+);
+if ($glpi11Token !== 'glpi11-token' || $legacyProviderCalls !== 1) {
+    $errors[] = 'GLPI 11 must use the legacy CSRF provider exactly once.';
+}
+
+foreach (['12.0.0-dev', '12.0.0-RC1', '12.0.0', '12.0.4', '13.0.0-dev', '13.0.0'] as $glpiVersion) {
+    $providerCalled = false;
+    $token = \GlpiPlugin\Mailblast\Service\CsrfToken::forVersion(
+        $glpiVersion,
+        static function (bool $standalone) use (&$providerCalled): string {
+            $providerCalled = true;
+            return 'unexpected-legacy-token';
+        }
+    );
+    if ($token !== '' || $providerCalled) {
+        $errors[] = "GLPI {$glpiVersion} must not invoke the legacy CSRF token provider.";
+    }
+}
+foreach ([$read('templates/send.html.twig'), $configTemplate] as $csrfTemplate) {
+    if (
+        !str_contains($csrfTemplate, '{% if csrf_token is not empty %}')
+        || !str_contains($csrfTemplate, 'name="_glpi_csrf_token"')
+    ) {
+        $errors[] = 'Legacy CSRF form fields must only render when the GLPI 11 token exists.';
+        break;
+    }
+}
+if (
+    !str_contains($sendJavascript, 'function mbAppendCsrfToken(')
+    || !str_contains($sendJavascript, "if (value) formData.append('_glpi_csrf_token', value);")
+    || substr_count($sendJavascript, 'mbAppendCsrfToken(fd') < 4
+) {
+    $errors[] = 'AJAX requests must add a legacy CSRF field only when the GLPI 11 token exists.';
+}
+if (str_contains($controller, 'Session::getNewCSRFToken')) {
+    $errors[] = 'Controller must use the centralized CsrfToken provider, not the legacy API directly.';
 }
 
 if (!str_contains($controller, 'extends AbstractController')) {

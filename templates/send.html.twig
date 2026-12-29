@@ -22,7 +22,9 @@
 
     <div class="card-body">
       <form id="mb_sendForm" method="post" action="{{ form_action }}" enctype="multipart/form-data">
+        {% if csrf_token is not empty %}
         <input type="hidden" name="_glpi_csrf_token" value="{{ csrf_token }}">
+        {% endif %}
 
         <div id="mb_formAlert" class="alert alert-danger py-2 mb-3" style="display:none" role="alert"></div>
 
